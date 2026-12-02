@@ -1,0 +1,62 @@
+# Gera o APK a cada push e publica na página de Releases do repositório.
+# No celular: abra .../releases/latest e toque em diario-de-fotos.apk para instalar.
+# A mesma Release traz o entrega-codigo.zip (lib, pubspec.yaml e AndroidManifest.xml) para o Classroom.
+name: Gerar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # para publicar a Release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # O repositório guarda só o que é entregue (lib, pubspec.yaml e AndroidManifest.xml).
+      # O resto do projeto Android é gerado aqui pelo flutter create.
+      - name: Montar o projeto Flutter
+        run: |
+          mkdir /tmp/app && cd /tmp/app
+          flutter create --project-name diario_fotos --org br.edu.trabalho --platforms android .
+          rm -rf lib test
+          cp -r "$GITHUB_WORKSPACE/lib" .
+          cp "$GITHUB_WORKSPACE/pubspec.yaml" .
+          cp "$GITHUB_WORKSPACE/android/app/src/main/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
+          flutter pub get
+
+      - name: Analisar o código
+        run: cd /tmp/app && flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Gerar APK
+        run: cd /tmp/app && flutter build apk --debug
+
+      - name: Preparar arquivos da Release
+        run: |
+          zip -r entrega-codigo.zip lib pubspec.yaml android/app/src/main/AndroidManifest.xml
+          cp /tmp/app/build/app/outputs/flutter-apk/app-debug.apk diario-de-fotos.apk
+
+      - name: Publicar na página de Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Versão ${{ github.run_number }}
+          body: "Commit ${{ github.sha }}"
+          files: |
+            diario-de-fotos.apk
+            entrega-codigo.zip
+          make_latest: true

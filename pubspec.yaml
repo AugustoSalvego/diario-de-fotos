@@ -1,0 +1,34 @@
+name: diario_fotos
+description: "Diário de Fotos com Localização - Trabalho Final de Programação de Aplicativos para Dispositivos Móveis."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # Câmera e galeria (tirar a foto)
+  image_picker: ^1.1.2
+  # Localização (GPS)
+  geolocator: ^13.0.1
+  # Pedido de permissões em tempo de execução
+  permission_handler: ^11.3.1
+  # Guardar os registros no aparelho
+  shared_preferences: ^2.3.2
+  # Abrir a localização no mapa (Google Maps / navegador)
+  url_launcher: ^6.3.0
+  # Pasta permanente do app, para guardar as fotos
+  path_provider: ^2.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
