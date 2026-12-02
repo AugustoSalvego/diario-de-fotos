@@ -26,9 +26,11 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
   final LocalizacaoService _localizacaoService = LocalizacaoService();
   final ArmazenamentoService _armazenamento = ArmazenamentoService();
   final TextEditingController _descricaoController = TextEditingController();
+  final TextEditingController _localController = TextEditingController();
 
   String? _caminhoFotoTemporaria; // foto tirada, ainda não salva
   DateTime? _momentoDaFoto;
+  bool _fotoDaGaleria = false; // foto antiga: o local é digitado pelo usuário
 
   Position? _posicao; // localização obtida (null se não houver)
   bool _buscandoLocalizacao = false;
@@ -40,6 +42,7 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
   @override
   void dispose() {
     _descricaoController.dispose();
+    _localController.dispose();
     super.dispose();
   }
 
@@ -53,7 +56,7 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
 
     switch (resultado) {
       case ResultadoPermissao.concedida:
-        await _obterFoto(_fotoService.tirarFoto);
+        await _obterFoto(_fotoService.tirarFoto, daCamera: true);
       case ResultadoPermissao.negada:
         mostrarMensagem(
           context,
@@ -70,13 +73,17 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
     }
   }
 
-  /// Alternativa quando a câmera não pode ser usada.
+  /// Adiciona uma foto que já está no aparelho. Também serve de
+  /// alternativa quando a câmera é negada.
   Future<void> _escolherDaGaleria() async {
-    await _obterFoto(_fotoService.escolherDaGaleria);
+    await _obterFoto(_fotoService.escolherDaGaleria, daCamera: false);
   }
 
   /// Executa a câmera ou a galeria e trata cancelamento e erros.
-  Future<void> _obterFoto(Future<String?> Function() abrirSeletor) async {
+  Future<void> _obterFoto(
+    Future<String?> Function() abrirSeletor, {
+    required bool daCamera,
+  }) async {
     try {
       final caminho = await abrirSeletor();
       if (!mounted || caminho == null) return; // usuário cancelou
@@ -84,10 +91,13 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
       setState(() {
         _caminhoFotoTemporaria = caminho;
         _momentoDaFoto = DateTime.now();
+        _fotoDaGaleria = !daCamera;
       });
 
-      // Logo depois da foto, registra o local em que ela foi tirada.
-      if (_posicao == null) {
+      // Foto tirada agora: registra o local em que ela foi tirada.
+      // Foto da galeria: pode ter sido tirada em outro lugar, então o
+      // usuário digita o local ou toca em "Usar minha localização".
+      if (daCamera && _posicao == null) {
         await _buscarLocalizacao();
       }
     } on PlatformException catch (erro) {
@@ -110,8 +120,10 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
         _localizacaoBloqueada = resultado == ResultadoPermissao.negadaPermanentemente;
         _avisoLocalizacao = _localizacaoBloqueada
             ? 'A permissão de localização está bloqueada. O registro será salvo sem '
-                'coordenadas. Para liberar, toque em "Abrir configurações".'
-            : 'Permissão de localização negada. O registro será salvo sem coordenadas.';
+                'coordenadas, mas você pode digitar o local abaixo. Para liberar, '
+                'toque em "Abrir configurações".'
+            : 'Permissão de localização negada. O registro será salvo sem '
+                'coordenadas, mas você pode digitar o local abaixo.';
       });
       return;
     }
@@ -161,6 +173,7 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
         id: agora.millisecondsSinceEpoch.toString(),
         caminhoFoto: caminhoDefinitivo,
         descricao: _descricaoController.text.trim(),
+        nomeLocal: _localController.text.trim(),
         dataHora: _momentoDaFoto ?? agora,
         latitude: _posicao?.latitude,
         longitude: _posicao?.longitude,
@@ -211,6 +224,17 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
           ),
           const SizedBox(height: 16),
           _construirCartaoDeLocalizacao(),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _localController,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Local (opcional)',
+              hintText: 'Ex.: Praça da Matriz, Bandeirantes',
+              prefixIcon: Icon(Icons.place_outlined),
+              border: OutlineInputBorder(),
+            ),
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _descricaoController,
@@ -271,6 +295,12 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
     );
   }
 
+  String _textoBotaoLocalizacao() {
+    if (_posicao != null) return 'Atualizar';
+    if (_avisoLocalizacao != null) return 'Tentar de novo';
+    return 'Usar minha localização';
+  }
+
   Widget _construirCartaoDeLocalizacao() {
     final Widget conteudo;
 
@@ -296,6 +326,10 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
       conteudo = Text(
         _avisoLocalizacao!,
         style: TextStyle(color: Theme.of(context).colorScheme.error),
+      );
+    } else if (_fotoDaGaleria) {
+      conteudo = const Text(
+        'Foto da galeria: digite o local abaixo ou toque em "Usar minha localização".',
       );
     } else {
       conteudo = const Text('A localização é registrada logo depois da foto.');
@@ -331,7 +365,7 @@ class _TelaNovoRegistroState extends State<TelaNovoRegistro> {
                     : TextButton.icon(
                         onPressed: _buscarLocalizacao,
                         icon: const Icon(Icons.my_location),
-                        label: Text(_posicao == null ? 'Tentar de novo' : 'Atualizar'),
+                        label: Text(_textoBotaoLocalizacao()),
                       ),
               ),
           ],

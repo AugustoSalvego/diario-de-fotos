@@ -163,9 +163,15 @@ class _TelaInicialState extends State<TelaInicial> {
   }
 
   Widget _construirItem(Registro registro) {
-    final textoLocalizacao = registro.temLocalizacao
-        ? formatarCoordenadas(registro.latitude!, registro.longitude!)
-        : 'Sem localização';
+    // Mostra o nome digitado; se não houver, as coordenadas do GPS.
+    final String textoLocalizacao;
+    if (registro.nomeLocal.isNotEmpty) {
+      textoLocalizacao = registro.nomeLocal;
+    } else if (registro.temLocalizacao) {
+      textoLocalizacao = formatarCoordenadas(registro.latitude!, registro.longitude!);
+    } else {
+      textoLocalizacao = 'Sem localização';
+    }
 
     return Card(
       child: ListTile(

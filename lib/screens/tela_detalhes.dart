@@ -16,9 +16,9 @@ class TelaDetalhes extends StatelessWidget {
 
   const TelaDetalhes({super.key, required this.registro});
 
-  /// Abre a coordenada do registro no Google Maps (app ou navegador).
+  /// Abre o local do registro no Google Maps (app ou navegador).
   Future<void> _abrirNoMapa(BuildContext context) async {
-    final abriu = await MapaService().abrirNoMapa(registro.latitude!, registro.longitude!);
+    final abriu = await MapaService().abrirRegistroNoMapa(registro);
     if (!abriu && context.mounted) {
       mostrarMensagem(
         context,
@@ -61,9 +61,9 @@ class TelaDetalhes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textoLocalizacao = registro.temLocalizacao
+    final textoCoordenadas = registro.temLocalizacao
         ? formatarCoordenadas(registro.latitude!, registro.longitude!)
-        : 'Localização não registrada';
+        : 'Coordenadas não registradas';
 
     return Scaffold(
       appBar: AppBar(
@@ -97,9 +97,11 @@ class TelaDetalhes extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _linhaDeInformacao(Icons.schedule, formatarDataHora(registro.dataHora)),
-          _linhaDeInformacao(Icons.location_on_outlined, textoLocalizacao),
+          if (registro.nomeLocal.isNotEmpty)
+            _linhaDeInformacao(Icons.place_outlined, registro.nomeLocal),
+          _linhaDeInformacao(Icons.my_location, textoCoordenadas),
           const SizedBox(height: 24),
-          if (registro.temLocalizacao)
+          if (registro.temLocal)
             FilledButton.icon(
               onPressed: () => _abrirNoMapa(context),
               icon: const Icon(Icons.map_outlined),
@@ -107,8 +109,8 @@ class TelaDetalhes extends StatelessWidget {
             )
           else
             const Text(
-              'Este registro foi salvo sem localização '
-              '(permissão negada ou GPS indisponível).',
+              'Este registro foi salvo sem local '
+              '(permissão negada ou GPS indisponível, e nenhum local digitado).',
               textAlign: TextAlign.center,
             ),
         ],
