@@ -15,9 +15,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -43,12 +43,13 @@ jobs:
         run: cd /tmp/app && flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Gerar APK
-        run: cd /tmp/app && flutter build apk --debug
+        run: cd /tmp/app && flutter build apk --release --split-per-abi
 
       - name: Preparar arquivos da Release
         run: |
           zip -r entrega-codigo.zip lib pubspec.yaml android/app/src/main/AndroidManifest.xml
-          cp /tmp/app/build/app/outputs/flutter-apk/app-debug.apk diario-de-fotos.apk
+          cp /tmp/app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk diario-de-fotos.apk
+          cp /tmp/app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk diario-de-fotos-celular-antigo.apk
 
       - name: Publicar na página de Releases
         uses: softprops/action-gh-release@v2
@@ -58,5 +59,6 @@ jobs:
           body: "Commit ${{ github.sha }}"
           files: |
             diario-de-fotos.apk
+            diario-de-fotos-celular-antigo.apk
             entrega-codigo.zip
           make_latest: true
